@@ -88,6 +88,16 @@ function clearGeneratedLogFiles(): void
     clearstatcache();
 }
 
+/**
+ * Do what Octane does once a request is over: forget the scoped instances
+ * of the application, and the instances the facades resolved.
+ */
+function endOctaneRequest(): void
+{
+    app()->forgetScopedInstances();
+    LogViewer::clearResolvedInstances();
+}
+
 function makeLaravelLogEntry(?CarbonInterface $date = null, string $level = 'debug', string $message = 'Testing log entry'): string
 {
     $dateFormatted = $date instanceof CarbonInterface ? $date->toDateTimeString() : now()->toDateTimeString();

@@ -30,6 +30,14 @@ test('the "auth" callback is given with a Request object to check against', func
     get(route('log-viewer.index'))->assertOk();
 });
 
+test('the "auth" callback still applies on the next request of an Octane worker', function () {
+    LogViewer::auth(fn ($request) => false);
+
+    endOctaneRequest();
+
+    get(route('log-viewer.index'))->assertForbidden();
+});
+
 test('can define a "viewLogViewer" gate as an alternative', function () {
     get(route('log-viewer.index'))->assertOk();
 

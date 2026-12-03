@@ -4,6 +4,7 @@ namespace Opcodes\LogViewer\Tests;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
+use Opcodes\LogViewer\LogViewerService;
 use Opcodes\LogViewer\LogViewerServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -11,6 +12,9 @@ class TestCase extends Orchestra
 {
     protected function setUp(): void
     {
+        // The configuration is static: it outlives the application of the previous test.
+        LogViewerService::flushState();
+
         parent::setUp();
 
         if (! defined('LARAVEL_START')) {

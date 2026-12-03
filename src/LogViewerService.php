@@ -17,15 +17,34 @@ use Opcodes\LogViewer\Utils\Utils;
 class LogViewerService
 {
     const DEFAULT_MAX_LOG_SIZE_TO_DISPLAY = 131_072;    // 128 KB
+    const DEFAULT_LAYOUT = 'log-viewer::index';
 
     public static string $logFileClass = LogFile::class;
     public static string $logReaderClass = IndexedLogReader::class;
+
+    // Set once, from a service provider's boot(). Static, because this service
+    // is bound as scoped, and Octane forgets scoped instances after every request.
+    protected static mixed $authCallback = null;
+    protected static int $maxLogSizeToDisplay = self::DEFAULT_MAX_LOG_SIZE_TO_DISPLAY;
+    protected static mixed $hostsResolver = null;
+    protected static string $layout = self::DEFAULT_LAYOUT;
+
+    // Per request.
     protected ?Collection $_cachedFiles = null;
     protected string $_cachedTimezone;
-    protected mixed $authCallback;
-    protected int $maxLogSizeToDisplay = self::DEFAULT_MAX_LOG_SIZE_TO_DISPLAY;
-    protected mixed $hostsResolver;
-    protected string $layout = 'log-viewer::index';
+
+    /**
+     * Forget the configuration set through the facade.
+     */
+    public static function flushState(): void
+    {
+        static::$logFileClass = LogFile::class;
+        static::$logReaderClass = IndexedLogReader::class;
+        static::$authCallback = null;
+        static::$maxLogSizeToDisplay = self::DEFAULT_MAX_LOG_SIZE_TO_DISPLAY;
+        static::$hostsResolver = null;
+        static::$layout = self::DEFAULT_LAYOUT;
+    }
 
     public function timezone(): string
     {
@@ -208,16 +227,16 @@ class LogViewerService
 
     public function resolveHostsUsing(callable $callback): void
     {
-        $this->hostsResolver = $callback;
+        static::$hostsResolver = $callback;
     }
 
     public function getHosts(): HostCollection
     {
         $hosts = HostCollection::fromConfig(config('log-viewer.hosts', []));
 
-        if (isset($this->hostsResolver)) {
+        if (isset(static::$hostsResolver)) {
             $hosts = new HostCollection(
-                call_user_func($this->hostsResolver, $hosts) ?? []
+                call_user_func(static::$hostsResolver, $hosts) ?? []
             );
 
             $hosts->transform(function ($host, $key) {
@@ -258,8 +277,8 @@ class LogViewerService
 
     public function auth($callback = null): void
     {
-        if (is_null($callback) && isset($this->authCallback)) {
-            $canViewLogViewer = call_user_func($this->authCallback, request());
+        if (is_null($callback) && isset(static::$authCallback)) {
+            $canViewLogViewer = call_user_func(static::$authCallback, request());
 
             if (! $canViewLogViewer) {
                 throw new AuthorizationException('Unauthorized.');
@@ -267,13 +286,13 @@ class LogViewerService
         } elseif (is_null($callback) && Gate::has('viewLogViewer')) {
             Gate::authorize('viewLogViewer');
         } elseif (! is_null($callback) && is_callable($callback)) {
-            $this->authCallback = $callback;
+            static::$authCallback = $callback;
         }
     }
 
     public function hasAuthCallback(): bool
     {
-        return isset($this->authCallback);
+        return isset(static::$authCallback);
     }
 
     public function lazyScanChunkSize(): int
@@ -291,12 +310,12 @@ class LogViewerService
      */
     public function maxLogSize(): int
     {
-        return $this->maxLogSizeToDisplay;
+        return static::$maxLogSizeToDisplay;
     }
 
     public function setMaxLogSize(int $bytes): void
     {
-        $this->maxLogSizeToDisplay = $bytes > 0 ? $bytes : self::DEFAULT_MAX_LOG_SIZE_TO_DISPLAY;
+        static::$maxLogSizeToDisplay = $bytes > 0 ? $bytes : self::DEFAULT_MAX_LOG_SIZE_TO_DISPLAY;
     }
 
     public function extend(string $type, string $class): void
@@ -333,12 +352,12 @@ class LogViewerService
 
     public function setViewLayout(string $layout): void
     {
-        $this->layout = $layout;
+        static::$layout = $layout;
     }
 
     public function getViewLayout(): string
     {
-        return $this->layout;
+        return static::$layout;
     }
 
     /**
